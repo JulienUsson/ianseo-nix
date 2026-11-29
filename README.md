@@ -5,6 +5,7 @@
 Le flake télécharge l'archive officielle publiée sur ianseo.net (rien n'est redistribué ici) et fournit :
 
 - `nix run` : lance Ianseo en local, sans rien installer sur la machine (MariaDB, PHP-FPM et Caddy dans un dossier de données) ;
+- `ianseo-backup` et `ianseo-restore` : sauvegarde et restauration de la base, avec sauvegarde automatique possible vers un drive ;
 - un module NixOS pour une installation permanente (MariaDB, PHP-FPM et nginx en services systemd).
 
 ## Lancer Ianseo sur un PC Linux
@@ -28,10 +29,45 @@ Au premier accès, Ianseo demande d'accepter sa licence.
 | `IANSEO_PORT` | Port HTTP | `8080` |
 | `IANSEO_LISTEN` | Adresse d'écoute (`127.0.0.1` pour n'accepter que la machine locale) | `0.0.0.0` |
 | `IANSEO_HOME` | Dossier des données | `~/.local/share/ianseo` |
+| `IANSEO_BACKUP_DIR` | Active la sauvegarde automatique dans ce dossier (voir plus bas) | aucune |
+| `IANSEO_BACKUP_INTERVAL` | Minutes entre deux sauvegardes automatiques | `15` |
+| `IANSEO_BACKUP_KEEP` | Nombre de sauvegardes gardées dans le dossier | `48` |
 
-Le dossier de données contient tout : `app/` (Ianseo et ses fichiers modifiables), `mysql/` (la base), `log/` (journaux de MariaDB, PHP et Caddy). Pour repartir de zéro, supprimer ce dossier. Pour sauvegarder, utiliser l'export de compétition d'Ianseo.
+Le dossier de données contient tout : `app/` (Ianseo et ses fichiers modifiables), `mysql/` (la base), `log/` (journaux de MariaDB, PHP et Caddy). Pour repartir de zéro, supprimer ce dossier.
 
 Ouvrir le port dans le pare-feu de la machine si des tablettes doivent s'y connecter.
+
+## Sauvegarde et restauration
+
+Pour avoir les commandes sous la main :
+
+```sh
+nix profile install github:JulienUsson/ianseo-nix
+```
+
+(ou `nix run github:JulienUsson/ianseo-nix#backup -- …` et `#restore -- …` sans installer).
+
+```sh
+ianseo-backup ~/OneDrive/Ianseo            # crée ~/OneDrive/Ianseo/ianseo-AAAA-MM-JJ-HHMMSS.sql.gz
+ianseo-backup ~/OneDrive/Ianseo --keep 20  # et ne garde que les 20 plus récentes
+ianseo-restore ~/OneDrive/Ianseo/ianseo-2027-01-17-101500.sql.gz
+```
+
+- Les deux commandes fonctionnent qu'Ianseo tourne ou non : si Ianseo est arrêté, MariaDB est démarré le temps de l'opération.
+- La sauvegarde contient toute la base : toutes les compétitions, inscrits, scores et paramètres. Elle est cohérente même pendant un concours (`--single-transaction`).
+- `ianseo-restore` **remplace** toute la base par la sauvegarde, après confirmation (ou directement avec `--oui`).
+
+**Sauvegarde automatique vers un drive.** Avec `IANSEO_BACKUP_DIR`, `ianseo` sauvegarde au démarrage, toutes les 15 minutes et à l'arrêt :
+
+```sh
+IANSEO_BACKUP_DIR=~/OneDrive/Ianseo nix run github:JulienUsson/ianseo-nix
+```
+
+Le client de synchronisation du drive (OneDrive, Google Drive, Nextcloud…) envoie ensuite les fichiers. Ne pas mettre le dossier de données (`~/.local/share/ianseo`) lui-même dans un dossier synchronisé : les fichiers de MariaDB changent en permanence et la copie serait inutilisable.
+
+Les sauvegardes contiennent des données personnelles des licenciés : utiliser un drive du club avec un partage restreint, et les supprimer quand elles ne servent plus.
+
+L'export de compétition d'Ianseo (Compétition ⇒ Export) reste utile pour transmettre une seule compétition à quelqu'un d'autre.
 
 ## Installation permanente sur NixOS
 

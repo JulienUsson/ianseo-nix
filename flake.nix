@@ -26,13 +26,29 @@
         default = launcher;
       });
 
-      apps = forAllSystems (pkgs: {
-        default = {
-          type = "app";
-          program = "${self.packages.${pkgs.stdenv.hostPlatform.system}.launcher}/bin/ianseo";
-          meta.description = "Lance Ianseo en local (MariaDB, PHP-FPM et Caddy)";
-        };
-      });
+      apps = forAllSystems (
+        pkgs:
+        let
+          bin = name: "${self.packages.${pkgs.stdenv.hostPlatform.system}.launcher}/bin/${name}";
+        in
+        {
+          default = {
+            type = "app";
+            program = bin "ianseo";
+            meta.description = "Lance Ianseo en local (MariaDB, PHP-FPM et Caddy)";
+          };
+          backup = {
+            type = "app";
+            program = bin "ianseo-backup";
+            meta.description = "Sauvegarde la base Ianseo dans un fichier .sql.gz";
+          };
+          restore = {
+            type = "app";
+            program = bin "ianseo-restore";
+            meta.description = "Restaure la base Ianseo depuis une sauvegarde";
+          };
+        }
+      );
 
       nixosModules.default = import ./module.nix self;
 
